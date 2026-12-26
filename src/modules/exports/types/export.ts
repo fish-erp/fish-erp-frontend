@@ -21,6 +21,10 @@ export interface ExportInvoice {
   plannedPaidAmount: number | null;
   paidAmount: number | null;
   outstandingAmount: number | null;
+  previousDebt?: number;
+  customerTotalDebt?: number;
+  customerAdvanceAmount?: number;
+  openingDebt?: number;
   paymentStatus: "UNKNOWN" | "PAID" | "PARTIAL" | "UNPAID" | "DRAFT" | "CANCELLED";
   reconciliationNote?: string | null;
   payments: Array<{ id: string; amount: number; note: string | null; paidAt: string; createdBy: string; reversedAt: string | null; reversalReason: string | null }>;

@@ -56,12 +56,9 @@ export function QuickCreateProductDialog({
 
   useEffect(() => {
     if (open) {
-      // Auto generate suggested product code based on timestamp
-      const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-      // Form state is intentionally reset when a new quick-create dialog opens.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setForm({
-        productCode: `SP-${randomSuffix}`,
+        productCode: "",
         productName: defaultName,
         productPrice: 0,
         productUnit: "",
@@ -74,16 +71,17 @@ export function QuickCreateProductDialog({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.productCode.trim() || !form.productName.trim() || !form.productUnit.trim()) {
-      toast.error("Vui lòng điền đầy đủ mã, tên và đơn vị sản phẩm");
+    if (!form.productName.trim() || !form.productUnit.trim()) {
+      toast.error("Vui lòng điền đầy đủ tên và đơn vị sản phẩm");
       return;
     }
 
     try {
       setLoading(true);
+      const trimmedCode = form.productCode?.trim();
       const payload: ProductInput = {
         ...form,
-        productCode: form.productCode.trim(),
+        ...(trimmedCode ? { productCode: trimmedCode } : { productCode: undefined }),
         productName: form.productName.trim(),
         productUnit: form.productUnit.trim(),
         productPrice: Number(form.productPrice) || 0,
@@ -91,7 +89,7 @@ export function QuickCreateProductDialog({
       };
 
       const created = await productsService.create(payload);
-      toast.success(`Đã tạo mới sản phẩm "${created.productName}"`);
+      toast.success(`Đã tạo mới sản phẩm "${created.productName}" (Mã: ${created.productCode})`);
       onSuccess(created);
       onOpenChange(false);
     } catch (error) {
@@ -125,12 +123,12 @@ export function QuickCreateProductDialog({
             <div className="grid gap-3 sm:grid-cols-2">
               <label>
                 <span className="mb-1 block text-xs font-semibold text-foreground">
-                  Mã sản phẩm <span className="text-danger">*</span>
+                  Mã sản phẩm{" "}
+                  <span className="font-normal text-muted-foreground">(tự tạo nếu để trống)</span>
                 </span>
                 <Input
-                  required
-                  placeholder="Ví dụ: SP-0100"
-                  value={form.productCode}
+                  placeholder="Để trống để tự tạo mã"
+                  value={form.productCode ?? ""}
                   onChange={(e) => setForm({ ...form, productCode: e.target.value })}
                 />
               </label>

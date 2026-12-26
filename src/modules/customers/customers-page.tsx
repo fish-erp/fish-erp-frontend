@@ -218,6 +218,11 @@ export function CustomersPage() {
                         )}
                       >
                         {c.outstandingAmount ? formatVnd(c.outstandingAmount) : "Hết nợ"}
+                        {(c.openingDebt ?? 0) > 0 && (
+                          <span className="block text-[10px] font-normal text-muted-foreground mt-0.5">
+                            Đầu kỳ: {formatVnd(c.openingDebt ?? 0)}
+                          </span>
+                        )}
                       </strong>
                     </div>
 
@@ -361,9 +366,14 @@ export function CustomersPage() {
                 key: "debt",
                 label: "Tiền nợ",
                 render: (c) => (
-                  <strong className={c.outstandingAmount ? "text-danger" : "font-normal text-muted-foreground"}>
+                  <div><strong className={c.outstandingAmount ? "text-danger" : "font-normal text-muted-foreground"}>
                     {formatVnd(c.outstandingAmount ?? 0)}
                   </strong>
+                  {(c.openingDebt ?? 0) > 0 && (
+                    <span className="block text-[11px] text-muted-foreground">
+                      (Đầu kỳ: {formatVnd(c.openingDebt ?? 0)})
+                    </span>
+                  )}</div>
                 ),
               },
               {

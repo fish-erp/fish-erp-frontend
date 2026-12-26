@@ -8,6 +8,8 @@ export interface Customer {
   name: string;
   phoneNumber: string | null;
   address: string | null;
+  openingDebt?: number;
+  openingDebtNote?: string | null;
   archived: boolean;
   totalPurchased?: number;
   totalPaid?: number;
@@ -19,6 +21,8 @@ export interface CustomerInput {
   name: string;
   phoneNumber?: string | null;
   address?: string | null;
+  openingDebt?: number;
+  openingDebtNote?: string | null;
 }
 
 export interface CustomerPayment {
@@ -67,6 +71,9 @@ export const customerService = {
   // Hoàn/đảo phiếu thu tiền
   reversePayment: (id: string, paymentId: string, input: CustomerReversalInput) =>
     apiClient.post<CustomerDetail>(`/api/backend/customers/${id}/payments/${paymentId}/reverse`, input),
+  // Nhập / cập nhật nợ cũ (nợ đầu kỳ)
+  adjustOpeningDebt: (id: string, input: { mode: "SET" | "ADD"; amount: number; note?: string }) =>
+    apiClient.post<CustomerDetail>(`/api/backend/customers/${id}/opening-debt`, input),
 };
 
 export function useCustomers(search: string, page = 1, debtOnly = false, archived = "false") {

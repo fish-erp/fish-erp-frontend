@@ -106,20 +106,22 @@ export function ProductsPage() {
 
   const save = async () => {
     try {
-      const payload: ProductInput = {
-        ...form,
-        productCode: form.productCode.trim(),
-        productName: form.productName.trim(),
-        productUnit: form.productUnit.trim(),
-        productPrice: Number(form.productPrice) || 0,
-        ...(form.productNote?.trim() ? { productNote: form.productNote.trim() } : {}),
-      };
+        const trimmedCode = form.productCode?.trim();
+        const payload: ProductInput = {
+          ...form,
+          ...(trimmedCode ? { productCode: trimmedCode } : { productCode: undefined }),
+          productName: form.productName.trim(),
+          productUnit: form.productUnit.trim(),
+          productPrice: Number(form.productPrice) || 0,
+          ...(form.productNote?.trim() ? { productNote: form.productNote.trim() } : {}),
+        };
       if (editing) {
         await mutations.update.mutateAsync({ id: editing.id, input: payload });
+        toast.success("Đã cập nhật sản phẩm");
       } else {
-        await mutations.create.mutateAsync(payload);
+        const created = await mutations.create.mutateAsync(payload);
+        toast.success(`Đã tạo sản phẩm "${created.productName}" (Mã: ${created.productCode})`);
       }
-      toast.success(editing ? "Đã cập nhật sản phẩm" : "Đã tạo sản phẩm");
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Không thể lưu sản phẩm");
@@ -525,10 +527,16 @@ export function ProductsPage() {
             </div>
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <label>
-                <span className="mb-1.5 block text-sm font-medium">Mã sản phẩm</span>
+                <span className="mb-1.5 block text-sm font-medium">
+                  Mã sản phẩm{" "}
+                  {!editing && (
+                    <span className="text-xs font-normal text-muted-foreground">(tự tạo nếu để trống)</span>
+                  )}
+                </span>
                 <Input
-                  required
-                  value={form.productCode}
+                  required={Boolean(editing)}
+                  placeholder={editing ? "" : "Để trống để tự tạo mã (VD: TH-25, DA-37)"}
+                  value={form.productCode ?? ""}
                   onChange={(e) => setForm({ ...form, productCode: e.target.value })}
                 />
               </label>

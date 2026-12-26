@@ -54,7 +54,7 @@ export function ExportDetailDialog({ invoice: initial, open, onOpenChange }: { i
 
       <div className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
         <p>
-          <span className="text-muted-foreground">Tổng tiền:</span>{" "}
+          <span className="text-muted-foreground">Thành tiền:</span>{" "}
           <strong>{formatVnd(invoice.totalAmount)}</strong>
           {invoice.shippingFee > 0 && (
             <span className="block text-xs text-muted-foreground">
@@ -63,11 +63,11 @@ export function ExportDetailDialog({ invoice: initial, open, onOpenChange }: { i
           )}
         </p>
         <p>
-          <span className="text-muted-foreground">Đã trả lúc xuất:</span>{" "}
+          <span className="text-muted-foreground">Khách thanh toán:</span>{" "}
           <strong className="text-emerald-600">{formatVnd(invoice.paidAmount ?? 0)}</strong>
         </p>
         <p>
-          <span className="text-muted-foreground">Ghi nợ đơn này:</span>{" "}
+          <span className="text-muted-foreground">Nợ mới:</span>{" "}
           <strong className={invoice.outstandingAmount ? "text-danger" : "text-muted-foreground"}>
             {formatVnd(invoice.outstandingAmount ?? 0)}
           </strong>
