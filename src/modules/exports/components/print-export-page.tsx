@@ -9,8 +9,9 @@ import { BrandLogo } from "@/components/brand-logo";
 import type { ExportInvoice } from "../types/export";
 
 // =========================================================================
-// THÔNG TIN CỬA HÀNG TRÊN HÓA ĐƠN
+// THÔNG TIN CỬA HÀNG TRÊN PHIẾU GIAO HÀNG (Sửa tại đây khi cần)
 // =========================================================================
+export const STORE_NAME = "HVG";
 export const STORE_PHONE_1 = "0345.172.752";
 export const STORE_PHONE_2 = "0948.390.226";
 
@@ -27,57 +28,90 @@ export function SingleInvoicePrintView({
       ? Math.round(invoice.shippingFee / totalQuantity)
       : null;
 
+  const isCompleted = invoice.exportStatus === "COMPLETED";
+  const paidThisOrder = isCompleted ? (invoice.paidAmount ?? 0) : (invoice.plannedPaidAmount ?? 0);
+  const newDebt = isCompleted
+    ? (invoice.outstandingAmount ?? Math.max(0, invoice.totalAmount - paidThisOrder))
+    : Math.max(0, invoice.totalAmount - paidThisOrder);
+  const hasCustomer = Boolean(invoice.customerId);
+  const previousDebt = hasCustomer ? (invoice.previousDebt ?? 0) : 0;
+  const totalDebt = hasCustomer
+    ? (invoice.customerTotalDebt ?? (previousDebt + newDebt))
+    : newDebt;
+  const advanceAmount = hasCustomer ? (invoice.customerAdvanceAmount ?? 0) : 0;
+  const printTime = formatDateTime(new Date());
+
   return (
-    <div className="invoice-sheet bg-white text-black font-sans text-xs">
-      {/* Header */}
-      <header className="text-center">
-        <div className="flex items-center justify-center gap-2">
-          <BrandLogo size={40} />
-          <p className="text-xs font-semibold uppercase tracking-[.18em]">HVG</p>
+    <div className="invoice-sheet bg-white text-black font-sans text-xs leading-snug">
+      {/* Header kiểu mẫu gọn gàng cho HVG */}
+      <header className="flex items-center gap-3 pb-2 border-b border-black/40">
+        <div className="shrink-0">
+          <BrandLogo size={46} />
         </div>
-        <p className="mt-0.5 text-[11px] font-semibold text-gray-700">
-          Hotline / SĐT: <strong>{STORE_PHONE_1}</strong> – <strong>{STORE_PHONE_2}</strong>
-        </p>
-        <h1 className="mt-1.5 text-xl font-bold uppercase tracking-wide">
-          {includePrice ? "HÓA ĐƠN BÁN HÀNG" : "PHIẾU XUẤT HÀNG"}
-        </h1>
-        <p className="mt-0.5 font-mono text-xs font-semibold text-gray-800">{invoice.invoiceCode}</p>
+        <div className="flex-1 text-center pr-10">
+          <p className="text-sm font-bold uppercase tracking-wider">{STORE_NAME}</p>
+          <p className="mt-0.5 text-[11px] font-medium text-gray-800">
+            SĐT / Hotline: <strong>{STORE_PHONE_1}</strong> – <strong>{STORE_PHONE_2}</strong>
+          </p>
+        </div>
       </header>
 
-      {/* Thông tin khách hàng & hóa đơn */}
-      <section className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs border-y border-dashed border-gray-300 py-2">
+      {/* Số phiếu | Tiêu đề | Ngày */}
+      <div className="mt-2.5 flex items-baseline justify-between gap-2 text-[11px]">
+        <span className="font-medium whitespace-nowrap">
+          Số: <strong className="font-mono">{invoice.invoiceCode}</strong>
+        </span>
+        <h1 className="text-lg font-bold uppercase tracking-wide text-center leading-tight">
+          PHIẾU GIAO HÀNG
+        </h1>
+        <span className="font-medium whitespace-nowrap text-right">
+          Ngày: <strong>{formatDateTime(invoice.completedAt ?? invoice.createdAt)}</strong>
+        </span>
+      </div>
+
+      {/* Thông tin khách hàng */}
+      <section className="mt-2.5 space-y-1 text-xs">
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-0.5">
+          <p>
+            <span className="text-gray-700">Khách hàng:</span>{" "}
+            <strong className="uppercase">{invoice.customerName || "Khách lẻ"}</strong>
+          </p>
+          <p>
+            <span className="text-gray-700">SĐT:</span>{" "}
+            <strong>{invoice.customerPhone || "—"}</strong>
+          </p>
+        </div>
         <p>
-          <strong className="text-gray-700">Ngày:</strong> {formatDateTime(invoice.completedAt ?? invoice.createdAt)}
+          <span className="text-gray-700">Hình thức:</span>{" "}
+          <strong>{invoice.exportType === "DELIVERY" ? "Giao hàng" : "Bán tại nhà"}</strong>
+          {invoice.deliveryAddress && (
+            <>
+              {"  ·  "}
+              <span className="text-gray-700">Địa chỉ:</span>{" "}
+              <span>{invoice.deliveryAddress}</span>
+            </>
+          )}
         </p>
-        <p>
-          <strong className="text-gray-700">Hình thức:</strong>{" "}
-          {invoice.exportType === "DELIVERY" ? "Giao hàng" : "Bán tại nhà"}
-        </p>
-        <p>
-          <strong className="text-gray-700">Khách hàng:</strong> {invoice.customerName || "Khách lẻ"}
-        </p>
-        <p>
-          <strong className="text-gray-700">Điện thoại:</strong> {invoice.customerPhone || "—"}
-        </p>
-        {invoice.deliveryAddress && (
-          <p className="col-span-2">
-            <strong className="text-gray-700">Địa chỉ:</strong> {invoice.deliveryAddress}
+        {invoice.exportNote && (
+          <p>
+            <span className="text-gray-700">Ghi chú:</span>{" "}
+            <span className="italic">{invoice.exportNote}</span>
           </p>
         )}
       </section>
 
-      {/* Bảng sản phẩm */}
-      <table className="mt-3 w-full border-collapse text-xs">
+      {/* Bảng sản phẩm kẻ viền đầy đủ */}
+      <table className="mt-2.5 w-full border-collapse text-xs">
         <thead>
-          <tr className="border-y-2 border-black">
-            <th className="px-1.5 py-1.5 text-left w-7">STT</th>
-            <th className="px-1.5 py-1.5 text-left">Sản phẩm</th>
-            <th className="px-1.5 py-1.5 text-center w-12">ĐVT</th>
-            <th className="px-1.5 py-1.5 text-right w-12">SL</th>
+          <tr className="bg-gray-100">
+            <th className="border border-black/70 px-1.5 py-1.5 text-center w-8">STT</th>
+            <th className="border border-black/70 px-2 py-1.5 text-left">Tên hàng</th>
+            <th className="border border-black/70 px-1.5 py-1.5 text-center w-12">ĐVT</th>
+            <th className="border border-black/70 px-1.5 py-1.5 text-right w-12">SL</th>
             {includePrice && (
               <>
-                <th className="px-1.5 py-1.5 text-right w-20">Đơn giá</th>
-                <th className="px-1.5 py-1.5 text-right w-24">Thành tiền</th>
+                <th className="border border-black/70 px-1.5 py-1.5 text-right w-22 whitespace-nowrap">Đơn giá</th>
+                <th className="border border-black/70 px-2 py-1.5 text-right w-28 whitespace-nowrap">Thành tiền</th>
               </>
             )}
           </tr>
@@ -88,9 +122,11 @@ export function SingleInvoicePrintView({
             const sellingPrice = item.unitPrice ?? item.product.productPrice;
             const hasDiscount = origPrice > sellingPrice;
             return (
-              <tr key={item.id} className="border-b border-black/20">
-                <td className="px-1.5 py-1.5 align-top">{index + 1}</td>
-                <td className="px-1.5 py-1.5 align-top">
+              <tr key={item.id}>
+                <td className="border border-black/60 px-1.5 py-1.5 text-center align-top">
+                  {index + 1}
+                </td>
+                <td className="border border-black/60 px-2 py-1.5 align-top">
                   <div className="font-semibold text-black">{item.product.productName}</div>
                   <div className="font-mono text-[10px] text-gray-500">{item.product.productCode}</div>
                   {includePrice && hasDiscount && (
@@ -98,14 +134,22 @@ export function SingleInvoicePrintView({
                       Gốc: {formatVnd(origPrice)} (Giảm {formatVnd(origPrice - sellingPrice)}/sp)
                     </div>
                   )}
-                  {item.lineNote && <div className="text-[10px] italic text-gray-600">{item.lineNote}</div>}
+                  {item.lineNote && (
+                    <div className="text-[10px] italic text-gray-600">{item.lineNote}</div>
+                  )}
                 </td>
-                <td className="px-1.5 py-1.5 text-center align-top">{item.product.productUnit}</td>
-                <td className="px-1.5 py-1.5 text-right font-medium align-top">{item.exportQuantity}</td>
+                <td className="border border-black/60 px-1.5 py-1.5 text-center align-top">
+                  {item.product.productUnit}
+                </td>
+                <td className="border border-black/60 px-1.5 py-1.5 text-right font-semibold align-top tabular">
+                  {item.exportQuantity}
+                </td>
                 {includePrice && (
                   <>
-                    <td className="px-1.5 py-1.5 text-right align-top">{formatVnd(sellingPrice)}</td>
-                    <td className="px-1.5 py-1.5 text-right font-medium align-top">
+                    <td className="border border-black/60 px-1.5 py-1.5 text-right align-top tabular whitespace-nowrap">
+                      {formatVnd(sellingPrice)}
+                    </td>
+                    <td className="border border-black/60 px-2 py-1.5 text-right font-semibold align-top tabular whitespace-nowrap">
                       {formatVnd(sellingPrice * item.exportQuantity)}
                     </td>
                   </>
@@ -114,83 +158,142 @@ export function SingleInvoicePrintView({
             );
           })}
         </tbody>
-        {includePrice && (
-          <tfoot>
-            {invoice.shippingFee > 0 && (
+        <tfoot>
+          {/* Luôn hiển thị tổng số lượng */}
+          <tr className="bg-gray-50 font-bold">
+            <td colSpan={3} className="border border-black/70 px-2 py-1.5 text-right uppercase">
+              Tổng số lượng
+            </td>
+            <td className="border border-black/70 px-1.5 py-1.5 text-right tabular">
+              {totalQuantity}
+            </td>
+            {includePrice && (
               <>
-                <tr className="border-t border-black/20">
-                  <td colSpan={5} className="px-1.5 py-1 text-right text-gray-600">
-                    Tiền hàng
-                  </td>
-                  <td className="px-1.5 py-1 text-right font-medium">
-                    {formatVnd(invoice.totalAmount - invoice.shippingFee)}
-                  </td>
-                </tr>
-                <tr className="border-b border-black/20">
-                  <td colSpan={5} className="px-1.5 py-1 text-right text-gray-600">
+                <td className="border border-black/70 px-1.5 py-1.5 text-right text-[11px] font-semibold">
+                  {invoice.shippingFee > 0 ? "Tiền hàng" : ""}
+                </td>
+                <td className="border border-black/70 px-2 py-1.5 text-right tabular whitespace-nowrap">
+                  {invoice.shippingFee > 0
+                    ? formatVnd(invoice.totalAmount - invoice.shippingFee)
+                    : ""}
+                </td>
+              </>
+            )}
+          </tr>
+
+          {includePrice && (
+            <>
+              {invoice.shippingFee > 0 && (
+                <tr>
+                  <td colSpan={5} className="border border-black/70 px-2 py-1 text-right text-gray-800">
                     Phí giao hàng (ship)
                     {shipPerUnit !== null && (
-                      <span className="text-[11px] text-gray-500 font-normal ml-1">
+                      <span className="text-[10px] text-gray-500 ml-1">
                         ({formatVnd(shipPerUnit)} × {totalQuantity} sp)
                       </span>
                     )}
                   </td>
-                  <td className="px-1.5 py-1 text-right font-medium">
+                  <td className="border border-black/70 px-2 py-1 text-right font-medium tabular whitespace-nowrap">
                     {formatVnd(invoice.shippingFee)}
                   </td>
                 </tr>
-              </>
-            )}
-            <tr className="border-t-2 border-black">
-              <td colSpan={5} className="px-1.5 py-1.5 text-right font-bold text-sm">
-                TỔNG CỘNG
-              </td>
-              <td className="px-1.5 py-1.5 text-right text-sm font-bold">
-                {formatVnd(invoice.totalAmount)}
-              </td>
-            </tr>
-          </tfoot>
-        )}
+              )}
+              <tr className="font-bold bg-gray-100">
+                <td colSpan={5} className="border border-black/80 px-2 py-1.5 text-center uppercase text-xs">
+                  Thành tiền
+                </td>
+                <td className="border border-black/80 px-2 py-1.5 text-right text-sm tabular whitespace-nowrap">
+                  {formatVnd(invoice.totalAmount)}
+                </td>
+              </tr>
+              {invoice.exportStatus === "CANCELLED" ? (
+                <tr>
+                  <td colSpan={6} className="border border-black/70 px-2 py-1.5 text-center font-bold text-red-700">
+                    PHIẾU ĐÃ HỦY
+                  </td>
+                </tr>
+              ) : (
+                <>
+                  <tr>
+                    <td colSpan={5} className="border border-black/70 px-2 py-1 text-center uppercase font-semibold">
+                      Khách thanh toán
+                    </td>
+                    <td className="border border-black/70 px-2 py-1 text-right font-semibold tabular whitespace-nowrap">
+                      {formatVnd(paidThisOrder)}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td colSpan={5} className="border border-black/70 px-2 py-1 text-center uppercase font-bold">
+                      Nợ mới
+                    </td>
+                    <td className="border border-black/70 px-2 py-1 text-right font-bold tabular whitespace-nowrap">
+                      {formatVnd(newDebt)}
+                    </td>
+                  </tr>
+                  {hasCustomer && (
+                    <>
+                      <tr>
+                        <td colSpan={5} className="border border-black/70 px-2 py-1 text-center uppercase font-semibold">
+                          Tổng nợ cũ
+                        </td>
+                        <td className="border border-black/70 px-2 py-1 text-right font-semibold tabular whitespace-nowrap">
+                          {formatVnd(previousDebt)}
+                        </td>
+                      </tr>
+                      <tr className="bg-gray-100 font-bold">
+                        <td colSpan={5} className="border border-black/80 px-2 py-1.5 text-center uppercase text-xs">
+                          Tổng nợ (nợ cũ + nợ mới)
+                        </td>
+                        <td className="border border-black/80 px-2 py-1.5 text-right text-sm tabular whitespace-nowrap">
+                          {formatVnd(totalDebt)}
+                        </td>
+                      </tr>
+                      {advanceAmount > 0 && (
+                        <tr>
+                          <td colSpan={5} className="border border-black/70 px-2 py-1 text-center text-[11px] font-medium text-emerald-700">
+                            Tiền trả trước còn dư
+                          </td>
+                          <td className="border border-black/70 px-2 py-1 text-right font-semibold text-emerald-700 tabular whitespace-nowrap">
+                            {formatVnd(advanceAmount)}
+                          </td>
+                        </tr>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </tfoot>
       </table>
 
-      {invoice.exportNote && (
-        <p className="mt-2.5 text-xs">
-          <strong>Ghi chú:</strong> {invoice.exportNote}
+      {/* Lưu ý ngắn gọn */}
+      <div className="mt-3 text-[11px] text-gray-800 space-y-0.5">
+        <p>
+          <strong>Lưu ý:</strong> Mong quý khách kiểm tra kỹ số lượng hàng hóa
+          {includePrice ? " và số tiền thanh toán" : ""} trước khi nhận hàng.
         </p>
-      )}
-
-      {/* Thông tin thanh toán */}
-      {includePrice && (
-        <section className="mt-2 text-right text-xs">
-          {invoice.paidAmount != null ? (
-            <>
-              <p>Đã trả: <strong>{formatVnd(invoice.paidAmount)}</strong></p>
-              <p className="font-bold text-sm">Còn nợ: {formatVnd(invoice.outstandingAmount ?? 0)}</p>
-            </>
-          ) : (
-            <p>
-              {invoice.exportStatus === "CANCELLED"
-                ? "PHIẾU ĐÃ HỦY"
-                : invoice.exportStatus === "EDITING"
-                ? "PHIẾU NHÁP"
-                : "Thanh toán: Chưa xác nhận"}
-            </p>
-          )}
-        </section>
-      )}
+        <p className="italic font-medium">Xin chân thành cảm ơn &amp; Hẹn gặp lại quý khách!</p>
+      </div>
 
       {/* Phần ký nhận */}
-      <div className="mt-6 grid grid-cols-2 text-center text-xs break-inside-avoid">
+      <div className="mt-5 grid grid-cols-2 text-center text-xs break-inside-avoid">
         <div>
-          <strong className="block font-semibold">Người nhận hàng</strong>
-          <span className="text-[11px] text-gray-500">(Ký, ghi rõ họ tên)</span>
+          <strong className="block font-bold">Người mua</strong>
+          <span className="text-[10px] text-gray-500">(Ký, ghi rõ họ tên)</span>
           <div className="h-14" />
         </div>
         <div>
-          <strong className="block font-semibold">Người lập phiếu</strong>
-          <span className="text-[11px] text-gray-500">(Ký, ghi rõ họ tên)</span>
+          <strong className="block font-bold">Người bán</strong>
+          <span className="text-[10px] text-gray-500">(Ký, ghi rõ họ tên)</span>
           <div className="h-14" />
         </div>
+      </div>
+
+      {/* Chân phiếu */}
+      <div className="mt-2 pt-1.5 border-t border-dashed border-gray-300 flex items-center justify-between text-[10px] text-gray-500">
+        <span>Thời gian in: {printTime}</span>
+        <span>{STORE_NAME}</span>
       </div>
     </div>
   );
@@ -204,10 +307,10 @@ export function PrintExportPage({ id }: { id: string }) {
   const query = useExport(id);
 
   if (query.isLoading) {
-    return <div className="p-10 text-center text-sm">Đang tải phiếu xuất...</div>;
+    return <div className="p-10 text-center text-sm">Đang tải phiếu giao hàng...</div>;
   }
   if (!query.data) {
-    return <div className="p-10 text-center text-sm text-danger">Không thể tải phiếu xuất.</div>;
+    return <div className="p-10 text-center text-sm text-danger">Không thể tải phiếu giao hàng.</div>;
   }
 
   const invoice = query.data;
@@ -222,7 +325,7 @@ export function PrintExportPage({ id }: { id: string }) {
             onChange={(e) => setIncludePrice(e.target.checked)}
             className="size-4 rounded accent-primary cursor-pointer"
           />
-          <span>Hiển thị giá tiền ({includePrice ? "Hóa đơn bán hàng" : "Phiếu xuất hàng"})</span>
+          <span>Hiển thị giá &amp; công nợ ({includePrice ? "Có giá" : "Không giá"})</span>
         </label>
         <Button onClick={() => window.print()} size="sm" className="gap-2">
           <Printer className="size-4" /> In / Lưu PDF

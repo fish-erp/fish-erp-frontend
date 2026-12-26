@@ -72,7 +72,10 @@ export function CustomerDetailPage({ id }: { id: string }) {
   };
 
   // Tab chuyển đổi: Thu nợ hoặc Nạp tiền trả trước
-  const [actionType, setActionType] = useState<"DEBT" | "ADVANCE">("DEBT");
+  const [actionType, setActionType] = useState<"DEBT" | "ADVANCE" | "OPENING_DEBT">("DEBT");
+  const [debtMode, setDebtMode] = useState<"ADD" | "SET">("ADD");
+  const [openingDebtInput, setOpeningDebtInput] = useState("");
+  const [openingDebtNoteInput, setOpeningDebtNoteInput] = useState("");
 
   // Thu tiền
   const [amount, setAmount] = useState("");
@@ -124,9 +127,9 @@ export function CustomerDetailPage({ id }: { id: string }) {
   // Tự động chọn tab Thu nợ nếu còn nợ, hoặc tab Nạp tiền nếu hết nợ
   useEffect(() => {
     if (customer && customer.outstandingAmount > 0) {
-      setActionType("DEBT");
+      setActionType((prev) => (prev === "OPENING_DEBT" ? prev : "DEBT"));
     } else if (customer && customer.outstandingAmount <= 0) {
-      setActionType("ADVANCE");
+      setActionType((prev) => (prev === "OPENING_DEBT" ? prev : "ADVANCE"));
     }
   }, [customer?.outstandingAmount]);
 
@@ -157,6 +160,34 @@ export function CustomerDetailPage({ id }: { id: string }) {
       ]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Không thể ghi nhận thanh toán");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const handleAdjustOpeningDebt = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numAmount = Number(openingDebtInput);
+    if (Number.isNaN(numAmount) || numAmount < 0 || (debtMode === "ADD" && numAmount <= 0)) {
+      toast.error(debtMode === "ADD" ? "Số tiền nợ cộng thêm phải lớn hơn 0" : "Số tiền nợ cũ không hợp lệ");
+      return;
+    }
+    setPending(true);
+    try {
+      await customerService.adjustOpeningDebt(id, {
+        mode: debtMode,
+        amount: numAmount,
+        note: openingDebtNoteInput.trim() || undefined,
+      });
+      toast.success(debtMode === "ADD" ? "Đã cộng thêm nợ cũ cho khách hàng!" : "Đã cập nhật tổng nợ cũ!");
+      setOpeningDebtInput("");
+      setOpeningDebtNoteInput("");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["customers", id] }),
+        queryClient.invalidateQueries({ queryKey: ["customers"] }),
+      ]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Không thể cập nhật nợ cũ");
     } finally {
       setPending(false);
     }
@@ -227,6 +258,11 @@ export function CustomerDetailPage({ id }: { id: string }) {
                 {formatVnd(customer.totalPurchased ?? 0)}
               </p>
               <span className="text-xs text-muted-foreground">Đơn hoàn thành</span>
+              {(customer.openingDebt ?? 0) > 0 && (
+                <p className="mt-1 text-xs font-medium text-danger">
+                  + Nợ cũ đầu kỳ: {formatVnd(customer.openingDebt ?? 0)}
+                </p>
+              )}
             </div>
 
             {/* Đã thanh toán */}
@@ -280,7 +316,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
 
           {/* Khối giao dịch: Thu nợ hoặc Nạp tiền trả trước */}
           <div className="rounded-2xl border bg-card p-6 shadow-sm">
-            <div className="flex border-b pb-3 gap-4">
+            <div className="flex flex-wrap border-b pb-3 gap-4">
               <button
                 type="button"
                 onClick={() => {
@@ -334,6 +370,29 @@ export function CustomerDetailPage({ id }: { id: string }) {
                     Dư {formatVnd(customer.advanceAmount)}
                   </span>
                 ) : null}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActionType("OPENING_DEBT");
+                  setOpeningDebtInput("");
+                  setOpeningDebtNoteInput("");
+                  setDebtMode((customer.openingDebt ?? 0) > 0 ? "ADD" : "SET");
+                }}
+                className={`flex items-center gap-2 pb-2 text-sm font-semibold border-b-2 transition ${
+                  actionType === "OPENING_DEBT"
+                    ? "border-danger text-danger"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Receipt className="size-4" />
+                Nhập / Cập nhật nợ cũ
+                {(customer.openingDebt ?? 0) > 0 && (
+                  <span className="rounded-full bg-danger/10 px-2 py-0.5 text-xs text-danger">
+                    Đầu kỳ {formatVnd(customer.openingDebt ?? 0)}
+                  </span>
+                )}
               </button>
             </div>
 
@@ -419,7 +478,7 @@ export function CustomerDetailPage({ id }: { id: string }) {
                   </div>
                 </form>
               )
-            ) : (
+            ) : actionType === "ADVANCE" ? (
               <form className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-12" onSubmit={handleAddPayment}>
                 {/* Ô nhập tiền nạp trước */}
                 <div className="sm:col-span-4">
@@ -470,6 +529,90 @@ export function CustomerDetailPage({ id }: { id: string }) {
                   >
                     {pending ? "Đang xử lý..." : "Xác nhận nạp tiền"}
                   </Button>
+                </div>
+              </form>
+            ) : (
+              <form className="mt-4 space-y-4" onSubmit={handleAdjustOpeningDebt}>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-muted/30 p-3 text-xs">
+                  <span>
+                    Nợ cũ đầu kỳ hiện tại:{" "}
+                    <strong className="text-danger">{formatVnd(customer.openingDebt ?? 0)}</strong>
+                    {customer.openingDebtNote && (
+                      <span className="ml-2 italic text-muted-foreground">({customer.openingDebtNote})</span>
+                    )}
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDebtMode("ADD")}
+                      className={`rounded-lg px-3 py-1.5 font-semibold border transition ${
+                        debtMode === "ADD"
+                          ? "bg-danger text-white border-danger"
+                          : "bg-white text-foreground border-border hover:bg-muted"
+                      }`}
+                    >
+                      + Cộng thêm nợ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDebtMode("SET")}
+                      className={`rounded-lg px-3 py-1.5 font-semibold border transition ${
+                        debtMode === "SET"
+                          ? "bg-primary text-white border-primary"
+                          : "bg-white text-foreground border-border hover:bg-muted"
+                      }`}
+                    >
+                      Đặt lại tổng nợ cũ
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                  <div className="sm:col-span-4">
+                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                      {debtMode === "ADD" ? "Số tiền nợ cộng thêm (đ) *" : "Tổng nợ cũ đầu kỳ mới (đ) *"}
+                    </label>
+                    <Input
+                      type="number"
+                      min={debtMode === "ADD" ? "1" : "0"}
+                      step="any"
+                      required
+                      disabled={pending}
+                      placeholder={debtMode === "ADD" ? "Ví dụ: 500000" : "Ví dụ: 2000000"}
+                      value={openingDebtInput}
+                      onChange={(e) => setOpeningDebtInput(e.target.value)}
+                    />
+                    {openingDebtInput !== "" && Number(openingDebtInput) >= 0 && (
+                      <p className="mt-1.5 text-xs font-semibold text-danger">
+                        👉{" "}
+                        {debtMode === "ADD"
+                          ? `${formatVnd(customer.openingDebt ?? 0)} + ${formatVnd(openingDebtInput)} = ${formatVnd(
+                              (customer.openingDebt ?? 0) + Number(openingDebtInput),
+                            )}`
+                          : `Đặt lại thành: ${formatMoneyPreview(openingDebtInput) || "0 ₫"}`}
+                      </p>
+                    )}
+                  </div>
+                  <div className="sm:col-span-5">
+                    <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                      Ghi chú nợ cũ
+                    </label>
+                    <Input
+                      disabled={pending}
+                      maxLength={500}
+                      placeholder="Ví dụ: Nợ sổ tay trang 12, chuyển sổ ngày 20/12..."
+                      value={openingDebtNoteInput}
+                      onChange={(e) => setOpeningDebtNoteInput(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex items-end sm:col-span-3">
+                    <Button
+                      type="submit"
+                      disabled={pending || openingDebtInput === ""}
+                      className="w-full bg-danger hover:bg-danger/90 text-white"
+                    >
+                      {pending ? "Đang lưu..." : debtMode === "ADD" ? "Cộng thêm nợ cũ" : "Lưu nợ cũ"}
+                    </Button>
+                  </div>
                 </div>
               </form>
             )}

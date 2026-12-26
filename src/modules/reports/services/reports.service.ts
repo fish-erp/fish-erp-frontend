@@ -6,9 +6,9 @@ export interface ReportFilter {
   includePrice: boolean;
 }
 
-async function download(kind: "inventory" | "sales", filter: ReportFilter): Promise<void> {
+async function download(kind: "inventory" | "sales" | "customers", filter?: ReportFilter): Promise<void> {
   const { blob, fileName } = await apiClient.download(`/api/backend/reports/${kind}.xlsx`, {
-    params: { from: filter.from, to: filter.to, includePrice: filter.includePrice },
+    ...(filter ? { params: { from: filter.from, to: filter.to, includePrice: filter.includePrice } } : {}),
   });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -21,4 +21,5 @@ async function download(kind: "inventory" | "sales", filter: ReportFilter): Prom
 export const reportsService = {
   inventory: (filter: ReportFilter) => download("inventory", filter),
   sales: (filter: ReportFilter) => download("sales", filter),
+  customers: () => download("customers"),
 };

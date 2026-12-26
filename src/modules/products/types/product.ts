@@ -18,7 +18,7 @@ export interface Product {
 }
 
 export interface ProductInput {
-  productCode: string;
+  productCode?: string;
   productName: string;
   productPrice: number;
   productUnit: string;
